@@ -13,5 +13,6 @@
     "jsxImportSource": "react",
     "noEmit": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["src/**/*.unit.test.ts", "src/**/*.test.ts"]
 }
