@@ -1,6 +1,6 @@
 {
   "name": "mcp-extension",
-  "version": "0.0.104",
+  "version": "0.0.105",
   "description": "Interpreter Chrome Extension",
   "private": true,
   "repository": {
@@ -16,7 +16,7 @@
   },
   "license": "Apache-2.0",
   "scripts": {
-    "build": "tsc --project . && vite build --config vite.config.mts && tsx scripts/download-prism.ts && tsx scripts/check-brand-output.ts",
+    "build": "tsc --project . && vite build --config vite.config.mts && tsx scripts/download-prism.ts && tsx scripts/check-brand-output.ts && tsx scripts/check-wire-assets-output.ts",
     "reload": "bun run build && open -a 'Google Chrome' 'chrome://extensions/?id=pebbngnfojnignonigcnkdilknapkgid'",
     "watch": "vite build --watch --config vite.config.mts",
     "clean": "rm -rf dist"

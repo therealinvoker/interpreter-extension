@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.105
+
+### Changes
+
+- **Centralize wire prefixes and icon paths**: Added `src/wire.ts` (`routePrefix`, `headerPrefix`, `envPrefix`, `urlScheme`, `lanePrefix`) and `src/assets.ts` for all packaged icon loads plus a store-asset inventory. Defaults still emit today's Bolt paths/ids (extension IDs unchanged); unit tests and a post-build check lock identical output and prove value changes flow through.
+
 ## 0.0.104
 
 ### Changes
