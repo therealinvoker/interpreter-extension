@@ -1,11 +1,14 @@
 import { fileURLToPath } from 'node:url'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { defineConfig, normalizePath } from 'vite'
+import { defineConfig, normalizePath, type Plugin } from 'vite'
 import { viteStaticCopy } from 'vite-plugin-static-copy'
+import { brand, defaultDisplayCopy } from './src/brand'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
+
+const copy = defaultDisplayCopy()
 
 // Bundle the playwriter package version into the extension so it can report
 // which playwriter version it was built against. CLI/MCP use this to warn
@@ -25,8 +28,32 @@ if (process.env.TESTING) {
 const outDir = process.env.PLAYWRITER_EXTENSION_DIST || 'dist'
 const copySource = (relativePath: string) => normalizePath(resolve(__dirname, relativePath))
 
+function applyBrandPlaceholders(html: string): string {
+  return html
+    .replaceAll('__BRAND_NAME__', brand.name)
+    .replaceAll('__BRAND_EXTENSION_NAME__', copy.extensionName)
+    .replaceAll('__BRAND_WELCOME_LABEL__', copy.welcomeLabel)
+    .replaceAll('__BRAND_WELCOME_HEADING__', copy.welcomeHeading)
+    .replaceAll('__BRAND_WELCOME_LEAD__', copy.welcomeLead)
+    .replaceAll('__BRAND_WELCOME_OPEN_APP__', copy.welcomeOpenApp)
+    .replaceAll('__BRAND_WELCOME_DOWNLOAD_TEXT__', copy.welcomeDownloadLinkText)
+    .replaceAll('__BRAND_WELCOME_DOWNLOAD_HREF__', copy.welcomeDownloadHref)
+    .replaceAll('__BRAND_WELCOME_SEE_AND_USE__', copy.welcomeSeeAndUse)
+    .replaceAll('__BRAND_WELCOME_CONNECT_TAB__', copy.welcomeConnectTab)
+}
+
+function brandHtmlPlugin(): Plugin {
+  return {
+    name: 'brand-html',
+    transformIndexHtml(html) {
+      return applyBrandPlaceholders(html)
+    },
+  }
+}
+
 export default defineConfig({
   plugins: [
+    brandHtmlPlugin(),
     viteStaticCopy({
       targets: [
         {
@@ -44,6 +71,13 @@ export default defineConfig({
           dest: '.',
           transform: (content) => {
             const manifest = JSON.parse(content)
+
+            // Display strings come from the brand module so a rename is one flip.
+            manifest.name = copy.extensionName
+            manifest.description = copy.extensionDescription
+            if (manifest.action) {
+              manifest.action.default_title = copy.actionDefaultTitle
+            }
 
             // Only include tabs permission during testing
             if (process.env.TESTING) {

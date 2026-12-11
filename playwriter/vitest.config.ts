@@ -6,6 +6,7 @@ export default defineConfig({
     environment: 'node',
     testTimeout: 60000, // 60 seconds for Chrome startup
     hookTimeout: 30000,
+    include: ['src/**/*.{test,spec}.ts', '../extension/src/**/*.unit.test.ts'],
     exclude: ['dist', 'dist/**/*', 'node_modules/**'],
     setupFiles: ['./vitest.setup.ts'],
 

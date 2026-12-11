@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.104
+
+### Changes
+
+- **Centralize display brand strings**: Added `src/brand.ts` (`name`, `slug`, `domain`, `url`) and wired manifest-visible strings, tooltips, welcome-page copy/links, and the agent tab-group label through it. Extension IDs and protocol/wire names are unchanged; default values still produce the same Bolt / trybolt.ai output (locked by unit test).
+
 ## 0.0.103
 
 ### Bug Fixes

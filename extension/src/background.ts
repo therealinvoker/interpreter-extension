@@ -11,6 +11,9 @@ import type { ExtensionState, ConnectionState, TabState, TabInfo } from './types
 import type { CDPEvent, Protocol } from 'playwriter/src/cdp-types'
 import type { ExtensionCommandMessage, ExtensionResponseMessage } from 'playwriter/src/protocol'
 import { handleGhostBrowserCommand, type GhostBrowserCommandParams } from 'playwriter/src/ghost-browser'
+import { defaultDisplayCopy } from './brand'
+
+const copy = defaultDisplayCopy()
 
 const RELAY_HOST = '127.0.0.1'
 const RELAY_PORT = Number(process.env.PLAYWRITER_PORT) || 19988
@@ -224,7 +227,7 @@ class ConnectionManager {
     }
 
     if (store.getState().connectionState === 'extension-replaced') {
-      throw new Error('Another Bolt Browser Connector is already connected')
+      throw new Error(copy.errorAnotherAlreadyConnected)
     }
 
     // Reuse in-progress connection attempt - prevents races between user clicks and maintain loop
@@ -580,7 +583,7 @@ class ConnectionManager {
       store.setState({
         tabs: new Map(),
         connectionState: 'extension-replaced',
-        errorText: 'Another Bolt Browser Connector took over the connection',
+        errorText: copy.errorAnotherTookOver,
       })
       return
     }
@@ -590,7 +593,7 @@ class ConnectionManager {
       store.setState({
         tabs: new Map(),
         connectionState: 'extension-replaced',
-        errorText: 'Another Bolt Browser Connector is actively in use',
+        errorText: copy.errorAnotherActivelyInUse,
       })
       return
     }
@@ -696,7 +699,7 @@ class ConnectionManager {
         if (error.message === 'Extension Already In Use') {
           store.setState({
             connectionState: 'extension-replaced',
-            errorText: 'Another Bolt Browser Connector is actively in use',
+            errorText: copy.errorAnotherActivelyInUse,
           })
         } else {
           store.setState({ connectionState: 'idle' })
@@ -930,10 +933,10 @@ async function activateBrowserTab(params: {
   }
 }
 
-// The tab a Bolt overlay agent is working on sits in this group. While the run
+// The tab an overlay agent is working on sits in this group. While the run
 // is going the group collapses once the user moves to another tab; when it ends
 // the group stays expanded so the result is easy to find.
-const AGENT_TAB_GROUP_TITLE = 'Bolt Agent'
+const AGENT_TAB_GROUP_TITLE = copy.agentTabGroupTitle
 const workingAgentGroupIds = new Set<number>()
 
 async function findAgentTabGroup(windowId: number): Promise<chrome.tabGroups.TabGroup | undefined> {
@@ -945,9 +948,10 @@ async function findAgentTabGroup(windowId: number): Promise<chrome.tabGroups.Tab
 // instead of the desktop overlay; navigation wipes injected DOM, so it is
 // re-added when the page finishes loading.
 const workingAgentTabIds = new Set<number>()
+// DOM id stays brand-neutral for the wire/identity cut; only the label is branded.
 const AGENT_WORKING_INDICATOR_ID = '__bolt-agent-working-indicator'
 
-function renderAgentWorkingIndicator(show: boolean, elementId: string): void {
+function renderAgentWorkingIndicator(show: boolean, elementId: string, label: string): void {
   document.getElementById(elementId)?.remove()
   if (!show) {
     return
@@ -966,7 +970,8 @@ function renderAgentWorkingIndicator(show: boolean, elementId: string): void {
       @keyframes spin { to { transform:rotate(360deg) } }
       @media (prefers-reduced-motion: reduce) { .spin { animation-duration:2.4s } }
     </style>
-    <div class="pill" role="status" aria-live="polite"><div class="spin"></div>Bolt is working</div>`
+    <div class="pill" role="status" aria-live="polite"><div class="spin"></div><span></span></div>`
+  root.querySelector('span')!.textContent = label
   ;(document.body || document.documentElement).appendChild(host)
 }
 
@@ -975,7 +980,7 @@ async function showAgentWorkingIndicator(chromeTabId: number, show: boolean): Pr
     await chrome.scripting.executeScript({
       target: { tabId: chromeTabId },
       func: renderAgentWorkingIndicator,
-      args: [show, AGENT_WORKING_INDICATOR_ID],
+      args: [show, AGENT_WORKING_INDICATOR_ID, copy.agentWorkingIndicator],
     })
   } catch (error) {
     // Restricted pages (chrome://, the Web Store) can't be scripted.
@@ -993,7 +998,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   workingAgentTabIds.delete(tabId)
 })
 
-// Opens a page for the app in the Bolt Agent group without attaching the
+// Opens a page for the app in the agent tab group without attaching the
 // debugger, which Chrome refuses on its own chrome:// pages.
 async function openBrowserPage(params: {
   url?: string
@@ -1005,7 +1010,7 @@ async function openBrowserPage(params: {
     return { success: false, error: 'Only http(s) and chrome://password-manager/ pages can be opened' }
   }
   try {
-    // Keep agent pages with the existing Bolt Agent group; otherwise the window
+    // Keep agent pages with the existing agent tab group; otherwise the window
     // the user last used. Chrome's own default is whatever window is "current".
     const [group] = await chrome.tabGroups.query({ title: AGENT_TAB_GROUP_TITLE })
     const windowId = group?.windowId ?? (await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => undefined))?.id
@@ -1104,7 +1109,7 @@ async function collapseAgentTabGroupOutside(activeTab: chrome.tabs.Tab): Promise
     }
   } catch (error) {
     // Chrome rejects group edits mid tab-drag; the next switch retries.
-    logger.debug('Could not collapse the Bolt Agent tab group:', error)
+    logger.debug(`Could not collapse the ${copy.agentTabGroupTitle} tab group:`, error)
   }
 }
 
@@ -3268,7 +3273,7 @@ async function connectTab(tabId: number): Promise<void> {
     // Extension in use: set global 'extension-replaced' state to enter polling mode
     const isExtensionInUse =
       error.message === 'Extension Already In Use' ||
-      error.message === 'Another Bolt Browser Connector is already connected'
+      error.message === copy.errorAnotherAlreadyConnected
 
     const isWsError =
       error.message === 'Server not available' ||
@@ -3283,7 +3288,7 @@ async function connectTab(tabId: number): Promise<void> {
         return {
           tabs: newTabs,
           connectionState: 'extension-replaced',
-          errorText: 'Another Bolt Browser Connector is actively in use',
+          errorText: copy.errorAnotherActivelyInUse,
         }
       })
     } else if (isWsError) {
@@ -3399,7 +3404,7 @@ const icons = {
       '48': '/icons/icon-green-48.png',
       '128': '/icons/icon-green-128.png',
     },
-    title: 'This tab is connected to Bolt - Click to disconnect',
+    title: copy.tooltipConnected,
     badgeText: '',
     badgeColor: [64, 64, 64, 255] as [number, number, number, number],
   },
@@ -3410,7 +3415,7 @@ const icons = {
       '48': '/icons/icon-gray-48.png',
       '128': '/icons/icon-gray-128.png',
     },
-    title: 'The Bolt app isn\'t running. Open Bolt (trybolt.ai/download), then click again.',
+    title: copy.tooltipRelayUnavailable,
     badgeText: '...',
     badgeColor: [64, 64, 64, 255] as [number, number, number, number],
   },
@@ -3421,7 +3426,7 @@ const icons = {
       '48': '/icons/icon-blue-48.png',
       '128': '/icons/icon-blue-128.png',
     },
-    title: 'Connecting this tab to Bolt...',
+    title: copy.tooltipConnecting,
     badgeText: '...',
     badgeColor: [64, 64, 64, 255] as [number, number, number, number],
   },
@@ -3432,7 +3437,7 @@ const icons = {
       '48': '/icons/icon-black-48.png',
       '128': '/icons/icon-black-128.png',
     },
-    title: 'Bolt is ready. Click to connect this tab.',
+    title: copy.tooltipIdle,
     badgeText: '',
     badgeColor: [64, 64, 64, 255] as [number, number, number, number],
   },
@@ -3454,7 +3459,7 @@ const icons = {
       '48': '/icons/icon-red-48.png',
       '128': '/icons/icon-red-128.png',
     },
-    title: 'Another Bolt Browser Connector connected - Click to retry',
+    title: copy.tooltipExtensionReplaced,
     badgeText: '!',
     badgeColor: [220, 38, 38, 255] as [number, number, number, number],
   },
@@ -3469,7 +3474,7 @@ const icons = {
     badgeText: '!',
     badgeColor: [220, 38, 38, 255] as [number, number, number, number],
   },
-} as const
+}
 
 async function updateIcons(): Promise<void> {
   const state = store.getState()
@@ -3592,7 +3597,7 @@ chrome.contextMenus
   .finally(() => {
     chrome.contextMenus?.create({
       id: 'playwriter-pin-element',
-      title: 'Copy Bolt Element Reference',
+      title: copy.contextMenuCopyElement,
       contexts: ['all'],
       visible: false,
     })
