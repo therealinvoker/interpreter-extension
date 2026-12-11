@@ -12,6 +12,8 @@ import type { CDPEvent, Protocol } from 'playwriter/src/cdp-types'
 import type { ExtensionCommandMessage, ExtensionResponseMessage } from 'playwriter/src/protocol'
 import { handleGhostBrowserCommand, type GhostBrowserCommandParams } from 'playwriter/src/ghost-browser'
 import { defaultDisplayCopy } from './brand'
+import { agentWorkingIndicatorId } from './wire'
+import { extensionIconPaths } from './assets'
 
 const copy = defaultDisplayCopy()
 
@@ -948,8 +950,8 @@ async function findAgentTabGroup(windowId: number): Promise<chrome.tabGroups.Tab
 // instead of the desktop overlay; navigation wipes injected DOM, so it is
 // re-added when the page finishes loading.
 const workingAgentTabIds = new Set<number>()
-// DOM id stays brand-neutral for the wire/identity cut; only the label is branded.
-const AGENT_WORKING_INDICATOR_ID = '__bolt-agent-working-indicator'
+// DOM id comes from wire.routePrefix (default still `__bolt-agent-working-indicator`).
+const AGENT_WORKING_INDICATOR_ID = agentWorkingIndicatorId()
 
 function renderAgentWorkingIndicator(show: boolean, elementId: string, label: string): void {
   document.getElementById(elementId)?.remove()
@@ -3398,78 +3400,43 @@ function isRestrictedUrl(url: string | undefined): boolean {
 
 const icons = {
   connected: {
-    path: {
-      '16': '/icons/icon-green-16.png',
-      '32': '/icons/icon-green-32.png',
-      '48': '/icons/icon-green-48.png',
-      '128': '/icons/icon-green-128.png',
-    },
+    path: extensionIconPaths('green'),
     title: copy.tooltipConnected,
     badgeText: '',
     badgeColor: [64, 64, 64, 255] as [number, number, number, number],
   },
   relayUnavailable: {
-    path: {
-      '16': '/icons/icon-gray-16.png',
-      '32': '/icons/icon-gray-32.png',
-      '48': '/icons/icon-gray-48.png',
-      '128': '/icons/icon-gray-128.png',
-    },
+    path: extensionIconPaths('gray'),
     title: copy.tooltipRelayUnavailable,
     badgeText: '...',
     badgeColor: [64, 64, 64, 255] as [number, number, number, number],
   },
   connecting: {
-    path: {
-      '16': '/icons/icon-blue-16.png',
-      '32': '/icons/icon-blue-32.png',
-      '48': '/icons/icon-blue-48.png',
-      '128': '/icons/icon-blue-128.png',
-    },
+    path: extensionIconPaths('blue'),
     title: copy.tooltipConnecting,
     badgeText: '...',
     badgeColor: [64, 64, 64, 255] as [number, number, number, number],
   },
   idle: {
-    path: {
-      '16': '/icons/icon-black-16.png',
-      '32': '/icons/icon-black-32.png',
-      '48': '/icons/icon-black-48.png',
-      '128': '/icons/icon-black-128.png',
-    },
+    path: extensionIconPaths('black'),
     title: copy.tooltipIdle,
     badgeText: '',
     badgeColor: [64, 64, 64, 255] as [number, number, number, number],
   },
   restricted: {
-    path: {
-      '16': '/icons/icon-red-16.png',
-      '32': '/icons/icon-red-32.png',
-      '48': '/icons/icon-red-48.png',
-      '128': '/icons/icon-red-128.png',
-    },
+    path: extensionIconPaths('red'),
     title: 'Chrome blocks this page. Open a normal site, then click the extension there.',
     badgeText: '!',
     badgeColor: [220, 38, 38, 255] as [number, number, number, number],
   },
   extensionReplaced: {
-    path: {
-      '16': '/icons/icon-red-16.png',
-      '32': '/icons/icon-red-32.png',
-      '48': '/icons/icon-red-48.png',
-      '128': '/icons/icon-red-128.png',
-    },
+    path: extensionIconPaths('red'),
     title: copy.tooltipExtensionReplaced,
     badgeText: '!',
     badgeColor: [220, 38, 38, 255] as [number, number, number, number],
   },
   tabError: {
-    path: {
-      '16': '/icons/icon-red-16.png',
-      '32': '/icons/icon-red-32.png',
-      '48': '/icons/icon-red-48.png',
-      '128': '/icons/icon-red-128.png',
-    },
+    path: extensionIconPaths('red'),
     title: 'Error',
     badgeText: '!',
     badgeColor: [220, 38, 38, 255] as [number, number, number, number],

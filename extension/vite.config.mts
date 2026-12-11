@@ -4,11 +4,13 @@ import { dirname, resolve } from 'node:path'
 import { defineConfig, normalizePath, type Plugin } from 'vite'
 import { viteStaticCopy } from 'vite-plugin-static-copy'
 import { brand, defaultDisplayCopy } from './src/brand'
+import { extensionIconPaths, manifestIconColor } from './src/assets'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
 
 const copy = defaultDisplayCopy()
+const manifestIcons = extensionIconPaths(manifestIconColor, { leadingSlash: false })
 
 // Bundle the playwriter package version into the extension so it can report
 // which playwriter version it was built against. CLI/MCP use this to warn
@@ -77,7 +79,10 @@ export default defineConfig({
             manifest.description = copy.extensionDescription
             if (manifest.action) {
               manifest.action.default_title = copy.actionDefaultTitle
+              manifest.action.default_icon = manifestIcons
             }
+            manifest.icons = manifestIcons
+
 
             // Only include tabs permission during testing
             if (process.env.TESTING) {
