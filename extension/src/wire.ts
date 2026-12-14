@@ -14,10 +14,10 @@ export type Wire = {
 
 export const wire: Wire = {
   routePrefix: 'bowline',
-  headerPrefix: 'x-bolt-',
-  envPrefix: 'BOLT_',
+  headerPrefix: 'x-bowline-',
+  envPrefix: 'BOWLINE_',
   urlScheme: 'bowline',
-  lanePrefix: 'bolt',
+  lanePrefix: 'bowline',
 }
 
 /** `/bowline/...` path used by sibling services; kept here for a single flip. */
@@ -26,15 +26,15 @@ export function apiRoute(path: string, w: Wire = wire): string {
   return `/${w.routePrefix}${trimmed ? `/${trimmed}` : ''}`
 }
 
-/** `x-bolt-<suffix>` header name. */
+/** `x-bowline-<suffix>` header name. */
 export function headerName(suffix: string, w: Wire = wire): string {
-  const clean = suffix.replace(/^x-bolt-/i, '').replace(/^-+/, '')
+  const clean = suffix.replace(/^x-(bolt|bowline)-/i, '').replace(/^-+/, '')
   return `${w.headerPrefix}${clean}`
 }
 
-/** `BOLT_<SUFFIX>` environment variable name. */
+/** `BOWLINE_<SUFFIX>` environment variable name. */
 export function envName(suffix: string, w: Wire = wire): string {
-  const clean = suffix.replace(/^BOLT_/i, '').replace(/^_+/, '')
+  const clean = suffix.replace(/^(BOLT|BOWLINE)_/i, '').replace(/^_+/, '')
   return `${w.envPrefix}${clean}`
 }
 
@@ -44,10 +44,17 @@ export function schemeUrl(path: string, w: Wire = wire): string {
   return `${w.urlScheme}://${trimmed}`
 }
 
-/** `bolt-auto` / `bolt-fast` style lane id. */
+/** `bowline-auto` / `bowline-fast` style lane id. */
 export function laneName(suffix: string, w: Wire = wire): string {
   const clean = suffix.replace(/^-+/, '')
   return `${w.lanePrefix}-${clean}`
+}
+
+/** Stored or incoming model ids may still carry the pre-rename `bolt*` lanes. */
+export function canonicalLane(id: string): string {
+  if (id === 'bolt') return 'bowline'
+  if (id.startsWith('bolt-')) return `bowline${id.slice(4)}`
+  return id
 }
 
 /**

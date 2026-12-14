@@ -15,23 +15,23 @@ describe('wire defaults', () => {
   test('should keep today\'s Bolt wire prefixes', () => {
     expect(wire).toEqual({
       routePrefix: 'bowline',
-      headerPrefix: 'x-bolt-',
-      envPrefix: 'BOLT_',
+      headerPrefix: 'x-bowline-',
+      envPrefix: 'BOWLINE_',
       urlScheme: 'bowline',
-      lanePrefix: 'bolt',
+      lanePrefix: 'bowline',
     })
     expect(defaultWireDerived()).toEqual({
       routePrefix: 'bowline',
-      headerPrefix: 'x-bolt-',
-      envPrefix: 'BOLT_',
+      headerPrefix: 'x-bowline-',
+      envPrefix: 'BOWLINE_',
       urlScheme: 'bowline',
-      lanePrefix: 'bolt',
+      lanePrefix: 'bowline',
       apiRouteRoot: '/bowline',
       apiRouteExample: '/bowline/mcp/agent',
-      headerExample: 'x-bolt-request-id',
-      envExample: 'BOLT_PUBLIC_DOMAIN',
+      headerExample: 'x-bowline-request-id',
+      envExample: 'BOWLINE_PUBLIC_DOMAIN',
       schemeExample: 'bowline://open',
-      laneExample: 'bolt-auto',
+      laneExample: 'bowline-auto',
       agentWorkingIndicatorId: '__bowline-agent-working-indicator',
     })
   })
