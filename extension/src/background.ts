@@ -11,7 +11,7 @@ import type { ExtensionState, ConnectionState, TabState, TabInfo } from './types
 import type { CDPEvent, Protocol } from 'playwriter/src/cdp-types'
 import type { ExtensionCommandMessage, ExtensionResponseMessage } from 'playwriter/src/protocol'
 import { handleGhostBrowserCommand, type GhostBrowserCommandParams } from 'playwriter/src/ghost-browser'
-import { defaultDisplayCopy } from './brand'
+import { agentTabGroupTitle, defaultDisplayCopy, legacyBrandName } from './brand'
 import { agentWorkingIndicatorId } from './wire'
 import { extensionIconPaths } from './assets'
 
@@ -939,10 +939,19 @@ async function activateBrowserTab(params: {
 // is going the group collapses once the user moves to another tab; when it ends
 // the group stays expanded so the result is easy to find.
 const AGENT_TAB_GROUP_TITLE = copy.agentTabGroupTitle
+const AGENT_TAB_GROUP_TITLES = [AGENT_TAB_GROUP_TITLE, agentTabGroupTitle({ name: legacyBrandName })]
+
+async function queryAgentTabGroups(query: chrome.tabGroups.QueryInfo = {}): Promise<chrome.tabGroups.TabGroup[]> {
+  for (const title of AGENT_TAB_GROUP_TITLES) {
+    const groups = await chrome.tabGroups.query({ ...query, title })
+    if (groups.length) return groups
+  }
+  return []
+}
 const workingAgentGroupIds = new Set<number>()
 
 async function findAgentTabGroup(windowId: number): Promise<chrome.tabGroups.TabGroup | undefined> {
-  const groups = await chrome.tabGroups.query({ windowId, title: AGENT_TAB_GROUP_TITLE })
+  const groups = await queryAgentTabGroups({ windowId })
   return groups[0]
 }
 
@@ -1014,7 +1023,7 @@ async function openBrowserPage(params: {
   try {
     // Keep agent pages with the existing agent tab group; otherwise the window
     // the user last used. Chrome's own default is whatever window is "current".
-    const [group] = await chrome.tabGroups.query({ title: AGENT_TAB_GROUP_TITLE })
+    const [group] = await queryAgentTabGroups()
     const windowId = group?.windowId ?? (await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => undefined))?.id
     if (group) {
       const [existing] = await chrome.tabs.query({ groupId: group.id, url: `${url.split(/[?#]/)[0]}*` })

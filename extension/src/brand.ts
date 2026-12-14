@@ -4,11 +4,14 @@
  * do not put extension IDs, messaging protocols, or API wire names here.
  */
 export const brand = {
-  name: 'Bolt',
-  slug: 'bolt',
-  domain: 'trybolt.ai',
-  url: 'https://trybolt.ai',
+  name: 'Bowline',
+  slug: 'bowline',
+  domain: 'bowline.so',
+  url: 'https://bowline.so',
 } as const
+
+/** The previous display name; agent tab groups titled with it are still adopted. */
+export const legacyBrandName = 'Bolt'
 
 export type Brand = typeof brand
 
@@ -18,7 +21,7 @@ export function extensionProductName(b: Brand = brand): string {
 }
 
 /** Labelled tab group title shown while an agent works in Chrome. */
-export function agentTabGroupTitle(b: Brand = brand): string {
+export function agentTabGroupTitle(b: { name: string } = brand): string {
   return `${b.name} Agent`
 }
 
@@ -38,7 +41,7 @@ export function defaultDisplayCopy(b: Brand = brand) {
   const product = extensionProductName(b)
   return {
     extensionName: product,
-    extensionDescription: `Lets the ${b.name} desktop app work in Chrome tabs you choose: ${b.name} agents read and act on pages you connect, in a labelled tab group.`,
+    extensionDescription: `Lets the ${b.name} desktop app work in Chrome tabs you choose: its agents read and act on pages you connect, in a labelled tab group.`,
     actionDefaultTitle: `Connect this tab to ${b.name}`,
     agentTabGroupTitle: agentTabGroupTitle(b),
     agentWorkingIndicator: `${b.name} is working`,

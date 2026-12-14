@@ -1,11 +1,11 @@
 /**
- * Proves the built extension still ships today's Bolt / trybolt.ai display
- * copy when brand defaults are unchanged. Runs after vite build.
+ * Proves the built extension ships the display copy from src/brand.ts.
+ * Runs after vite build.
  */
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { brand, defaultDisplayCopy } from '../src/brand'
+import { brand, defaultDisplayCopy, legacyBrandName } from '../src/brand'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const outDir = process.env.PLAYWRITER_EXTENSION_DIST || 'dist'
@@ -68,17 +68,12 @@ if (
   fail('background.js is missing brand default identity literals')
 }
 
-// Explicit lock against today's shipped strings (same contract as the unit test).
-if (
-  brand.name !== 'Bolt' ||
-  brand.slug !== 'bolt' ||
-  brand.domain !== 'trybolt.ai' ||
-  brand.url !== 'https://trybolt.ai' ||
-  copy.extensionName !== 'Bolt Browser Connector' ||
-  copy.welcomeDownloadHref !== 'https://trybolt.ai/download' ||
-  copy.agentTabGroupTitle !== 'Bolt Agent'
-) {
-  fail('default brand values drifted from current Bolt / trybolt.ai')
+// The user-facing surfaces never show the previous name.
+const legacyWord = new RegExp(`\\b${legacyBrandName}\\b`)
+for (const [label, text] of [['manifest.json', JSON.stringify(manifest)], ['welcome.html', welcome]] as const) {
+  if (legacyWord.test(text)) {
+    fail(`${label} still mentions ${legacyBrandName}`)
+  }
 }
 
-console.log('check-brand-output: ok (manifest, welcome, background match current Bolt defaults)')
+console.log(`check-brand-output: ok (manifest, welcome, background match the ${brand.name} defaults)`)

@@ -1,19 +1,39 @@
 #!/usr/bin/env python3
-"""Generate Chrome Web Store graphic assets for the Bolt Browser Connector.
+"""Generate Chrome Web Store graphic assets for the browser connector.
 
-Brand (see scripts/build-browser-extension-brand-assets.mjs): a lightning-bolt
-drawn as an OUTLINE in Bolt brand blue (#4d7cff) on a WHITE background. No
-gradient, no filled square. Dark text (#111), muted subtext (#666).
+Brand (see scripts/build-browser-extension-brand-assets.mjs): the distribution's
+brand mark drawn as an OUTLINE in brand blue (#4d7cff) on a WHITE background.
+The mark and the product name come from the desktop repo, never from here.
+No gradient, no filled square. Dark text (#111), muted subtext (#666).
 
 Run:  python3 store-assets/generate-store-assets.py
 """
+import json
 import os
+import re
+import subprocess
 from PIL import Image, ImageDraw, ImageFont
 
 OUT = os.path.dirname(os.path.abspath(__file__))
+DESKTOP = os.path.normpath(os.path.join(OUT, "..", "..", ".."))
+
+def _brand():
+    script = (
+        "const fs=require('fs');"
+        "const id=JSON.parse(fs.readFileSync('distribution/product.bolt.json','utf8')).distribution.id;"
+        "import('./distribution/startup-mark.mjs').then(m=>{"
+        "const mark=m.resolveStartupMark(id);"
+        "const src=fs.readFileSync('apps/interpreter-extension/extension/src/brand.ts','utf8');"
+        "const name=/name: '([^']+)'/.exec(src)[1];"
+        "console.log(JSON.stringify({mark,name}))})"
+    )
+    return json.loads(subprocess.check_output(["node", "-e", script], cwd=DESKTOP))
+
+BRAND = _brand()
+PRODUCT = f"{BRAND['name']} Browser Connector"
 
 # --- Brand tokens ---
-BLUE = (77, 124, 255)     # #4d7cff — Bolt brand blue (resting bolt outline)
+BLUE = (77, 124, 255)     # #4d7cff — brand blue (resting mark outline)
 WHITE = (255, 255, 255)
 TEXT = (17, 17, 17)       # #111
 MUTED = (102, 102, 102)   # #666
@@ -21,24 +41,40 @@ CHIP_BG = (240, 242, 246)
 CHIP_BORDER = (223, 226, 233)
 CHIP_TEXT = (60, 60, 66)
 
-# Exact brand bolt path (24x24 viewBox) — bbox x:3..18 (15), y:2..22 (20).
-BOLT_PTS = [(13, 2), (3, 14), (10, 14), (8, 22), (18, 10), (11, 10), (13, 2)]
-VB_W, VB_H = 15, 20
+# The mark's line art: one or more M/L polylines on its own viewBox.
+_SUBPATHS = [
+    [tuple(map(float, pt.split())) for pt in re.findall(r"[ML]\s*([-\d.]+\s+[-\d.]+)", seg)]
+    for seg in re.split(r"(?=M)", BRAND["mark"]["line"]["d"]) if seg.strip()
+]
+_XS = [x for sp in _SUBPATHS for x, _ in sp]
+_YS = [y for sp in _SUBPATHS for _, y in sp]
+MIN_X, MIN_Y = min(_XS), min(_YS)
+VB_W, VB_H = max(_XS) - MIN_X, max(_YS) - MIN_Y
+STROKE_W = BRAND["mark"]["line"]["strokeWidth"]
 
-def draw_bolt(height, color=BLUE):
-    """Return an RGBA image of the blue bolt outline (transparent bg)."""
+SUPERSAMPLE = 4
+
+def draw_mark(height, color=BLUE):
+    """Return an RGBA image of the brand mark outline (transparent bg), anti-aliased."""
+    img = _draw_mark_raw(height * SUPERSAMPLE, color)
+    return img.resize((img.width // SUPERSAMPLE, img.height // SUPERSAMPLE), Image.LANCZOS)
+
+def _draw_mark_raw(height, color):
     scale = height / VB_H
-    stroke = max(3, round(2 * scale))   # matches svg stroke-width=2
+    stroke = max(3, round(STROKE_W * scale))
     pad = stroke
     w = round(VB_W * scale) + pad * 2
     h = round(VB_H * scale) + pad * 2
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    sp = [((x - 3) * scale + pad, (y - 2) * scale + pad) for x, y in BOLT_PTS]
-    d.line(sp, fill=color, width=stroke, joint="curve")
     r = stroke / 2                      # round caps/joins
-    for x, y in sp:
-        d.ellipse([x - r, y - r, x + r, y + r], fill=color)
+    for sub in _SUBPATHS:
+        sp = [((x - MIN_X) * scale + pad, (y - MIN_Y) * scale + pad) for x, y in sub]
+        if len(sp) > 1 and sp[0] != sp[-1] and BRAND["mark"]["line"]["d"].strip().endswith("Z"):
+            sp.append(sp[0])
+        d.line(sp, fill=color, width=stroke, joint="curve")
+        for x, y in sp:
+            d.ellipse([x - r, y - r, x + r, y + r], fill=color)
     return img
 
 # --- Fonts ---
@@ -80,48 +116,48 @@ def wrap(d, s, f, max_w):
     return lines
 
 # ============================================================
-# 1) STORE ICON — 128x128 (white bg, blue bolt outline)
+# 1) STORE ICON — 128x128 (white bg, blue mark outline)
 # ============================================================
 icon = Image.new("RGB", (128, 128), WHITE)
-b = draw_bolt(84)
+b = draw_mark(84)
 icon.paste(b, ((128 - b.width) // 2, (128 - b.height) // 2), b)
 icon.save(os.path.join(OUT, "store-icon-128.png"))
 print("store-icon-128.png")
 
 # ============================================================
-# 2) MARQUEE PROMO TILE — 1400x560 (white bg, blue bolt, dark text)
+# 2) MARQUEE PROMO TILE — 1400x560 (white bg, blue mark, dark text)
 # ============================================================
 W, H = 1400, 560
 m = Image.new("RGB", (W, H), WHITE)
 d = ImageDraw.Draw(m)
-bolt = draw_bolt(300)
+mark = draw_mark(300)
 bx, RIGHT_PAD = 150, 120
-m.paste(bolt, (bx, (H - bolt.height) // 2), bolt)
-tx = bx + bolt.width + 120
+m.paste(mark, (bx, (H - mark.height) // 2), mark)
+tx = bx + mark.width + 120
 avail = W - tx - RIGHT_PAD                      # enforce right padding
-title_f = fit_font(d, "Bolt Browser Connector", avail, 84, bold=True, floor=44)
+title_f = fit_font(d, PRODUCT, avail, 84, bold=True, floor=44)
 tag_f = font(38, bold=False)
 tag_lines = wrap(d, "Your own Chrome \u2014 logins, cookies, and extensions, already there.",
                  tag_f, avail)
 th = (title_f.size + 30) + len(tag_lines) * 50
 y0 = (H - th) // 2
-d.text((tx, y0), "Bolt Browser Connector", font=title_f, fill=TEXT)
+d.text((tx, y0), PRODUCT, font=title_f, fill=TEXT)
 for i, ln in enumerate(tag_lines):
     d.text((tx, y0 + title_f.size + 34 + i * 50), ln, font=tag_f, fill=MUTED)
 m.save(os.path.join(OUT, "promo-marquee-1400x560.png"))
 print("promo-marquee-1400x560.png  (title=%dpx, avail=%dpx, right_pad=%dpx)" % (title_f.size, avail, RIGHT_PAD))
 
 # ============================================================
-# 3) SMALL PROMO TILE — 440x280 (white bg, blue bolt, dark text)
+# 3) SMALL PROMO TILE — 440x280 (white bg, blue mark, dark text)
 # ============================================================
 W, H = 440, 280
 s = Image.new("RGB", (W, H), WHITE)
 d = ImageDraw.Draw(s)
-bolt = draw_bolt(112)
-s.paste(bolt, ((W - bolt.width) // 2, 34), bolt)
+mark = draw_mark(112)
+s.paste(mark, ((W - mark.width) // 2, 34), mark)
 tf = font(30, bold=True)
 gf = font(18, bold=False)
-t = "Bolt Browser Connector"
+t = PRODUCT
 d.text(((W - tw(d, t, tf)) // 2, 182), t, font=tf, fill=TEXT)
 g = "Automate your own Chrome"
 d.text(((W - tw(d, g, gf)) // 2, 224), g, font=gf, fill=MUTED)
@@ -129,17 +165,17 @@ s.save(os.path.join(OUT, "promo-small-440x280.png"))
 print("promo-small-440x280.png")
 
 # ============================================================
-# 4) SCREENSHOT — 1280x800 (white bg, blue bolt, dark text)
+# 4) SCREENSHOT — 1280x800 (white bg, blue mark, dark text)
 # ============================================================
 W, H = 1280, 800
 sc = Image.new("RGB", (W, H), WHITE)
 d = ImageDraw.Draw(sc)
-bolt = draw_bolt(196)
-sc.paste(bolt, ((W - bolt.width) // 2, 108), bolt)
+mark = draw_mark(196)
+sc.paste(mark, ((W - mark.width) // 2, 108), mark)
 title_f = font(62, bold=True)
 sub_f = font(31, bold=False)
 chip_f = font(24, bold=False)
-t = "Bolt works in your own Chrome"
+t = f"{BRAND['name']} works in your own Chrome"
 d.text(((W - tw(d, t, title_f)) // 2, 360), t, font=title_f, fill=TEXT)
 sub = "Your logins, cookies, and extensions \u2014 already there. Click the icon to connect a tab."
 for i, ln in enumerate(wrap(d, sub, sub_f, 920)):
