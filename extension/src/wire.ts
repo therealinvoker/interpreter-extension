@@ -13,14 +13,14 @@ export type Wire = {
 }
 
 export const wire: Wire = {
-  routePrefix: 'bolt',
+  routePrefix: 'bowline',
   headerPrefix: 'x-bolt-',
   envPrefix: 'BOLT_',
-  urlScheme: 'bolt',
+  urlScheme: 'bowline',
   lanePrefix: 'bolt',
 }
 
-/** `/bolt/...` path used by sibling services; kept here for a single flip. */
+/** `/bowline/...` path used by sibling services; kept here for a single flip. */
 export function apiRoute(path: string, w: Wire = wire): string {
   const trimmed = path.replace(/^\/+/, '')
   return `/${w.routePrefix}${trimmed ? `/${trimmed}` : ''}`
@@ -52,7 +52,7 @@ export function laneName(suffix: string, w: Wire = wire): string {
 
 /**
  * DOM id for the in-page "agent is working" pill. Default stays
- * `__bolt-agent-working-indicator`.
+ * `__bowline-agent-working-indicator`.
  */
 export function agentWorkingIndicatorId(w: Wire = wire): string {
   return `__${w.routePrefix}-agent-working-indicator`

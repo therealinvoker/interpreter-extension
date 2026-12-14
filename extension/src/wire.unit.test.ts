@@ -14,25 +14,25 @@ import {
 describe('wire defaults', () => {
   test('should keep today\'s Bolt wire prefixes', () => {
     expect(wire).toEqual({
-      routePrefix: 'bolt',
+      routePrefix: 'bowline',
       headerPrefix: 'x-bolt-',
       envPrefix: 'BOLT_',
-      urlScheme: 'bolt',
+      urlScheme: 'bowline',
       lanePrefix: 'bolt',
     })
     expect(defaultWireDerived()).toEqual({
-      routePrefix: 'bolt',
+      routePrefix: 'bowline',
       headerPrefix: 'x-bolt-',
       envPrefix: 'BOLT_',
-      urlScheme: 'bolt',
+      urlScheme: 'bowline',
       lanePrefix: 'bolt',
-      apiRouteRoot: '/bolt',
-      apiRouteExample: '/bolt/mcp/agent',
+      apiRouteRoot: '/bowline',
+      apiRouteExample: '/bowline/mcp/agent',
       headerExample: 'x-bolt-request-id',
       envExample: 'BOLT_PUBLIC_DOMAIN',
-      schemeExample: 'bolt://open',
+      schemeExample: 'bowline://open',
       laneExample: 'bolt-auto',
-      agentWorkingIndicatorId: '__bolt-agent-working-indicator',
+      agentWorkingIndicatorId: '__bowline-agent-working-indicator',
     })
   })
 

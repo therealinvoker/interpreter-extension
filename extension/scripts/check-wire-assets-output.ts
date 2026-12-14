@@ -19,12 +19,12 @@ function fail(message: string): never {
 
 const derived = defaultWireDerived()
 if (
-  wire.routePrefix !== 'bolt' ||
+  wire.routePrefix !== 'bowline' ||
   wire.headerPrefix !== 'x-bolt-' ||
   wire.envPrefix !== 'BOLT_' ||
-  wire.urlScheme !== 'bolt' ||
+  wire.urlScheme !== 'bowline' ||
   wire.lanePrefix !== 'bolt' ||
-  derived.agentWorkingIndicatorId !== '__bolt-agent-working-indicator'
+  derived.agentWorkingIndicatorId !== '__bowline-agent-working-indicator'
 ) {
   fail('wire defaults drifted from today\'s Bolt values')
 }

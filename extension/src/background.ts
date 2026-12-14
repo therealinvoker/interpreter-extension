@@ -950,7 +950,7 @@ async function findAgentTabGroup(windowId: number): Promise<chrome.tabGroups.Tab
 // instead of the desktop overlay; navigation wipes injected DOM, so it is
 // re-added when the page finishes loading.
 const workingAgentTabIds = new Set<number>()
-// DOM id comes from wire.routePrefix (default still `__bolt-agent-working-indicator`).
+// DOM id comes from wire.routePrefix (default still `__bowline-agent-working-indicator`).
 const AGENT_WORKING_INDICATOR_ID = agentWorkingIndicatorId()
 
 function renderAgentWorkingIndicator(show: boolean, elementId: string, label: string): void {
