@@ -783,3 +783,13 @@ const jsonSchema = toJSONSchema(mySchema, {
 ```
 
 github.md
+
+## Public release notes
+
+Customer-facing changes appear on bowline.so/changelog. With each extension release (or desktop release that bumps this submodule), draft
+notes for what customers can see (features and fixes, never internal work,
+always as Bowline) and add an entry with `"product": "Browser extension"` to
+`bowline-desktop/interpreter-workstation/docs/release-notes-extra.json`
+(version, date, features as `[title, body]`, fixes). Get them signed off, then
+run `node scripts/whats-new-history.mjs` in that repo and push the regenerated
+`bowline-harness/src/assets/changelogs.json`.
