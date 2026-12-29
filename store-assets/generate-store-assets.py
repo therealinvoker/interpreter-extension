@@ -20,7 +20,7 @@ DESKTOP = os.path.normpath(os.path.join(OUT, "..", "..", ".."))
 def _brand():
     script = (
         "const fs=require('fs');"
-        "const id=JSON.parse(fs.readFileSync('distribution/product.bolt.json','utf8')).distribution.id;"
+        "const id=JSON.parse(fs.readFileSync('distribution/product.bowline.json','utf8')).distribution.id;"
         "import('./distribution/startup-mark.mjs').then(m=>{"
         "const mark=m.resolveStartupMark(id);"
         "const src=fs.readFileSync('apps/interpreter-extension/extension/src/brand.ts','utf8');"

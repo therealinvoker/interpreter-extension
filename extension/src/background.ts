@@ -11,7 +11,7 @@ import type { ExtensionState, ConnectionState, TabState, TabInfo } from './types
 import type { CDPEvent, Protocol } from 'playwriter/src/cdp-types'
 import type { ExtensionCommandMessage, ExtensionResponseMessage } from 'playwriter/src/protocol'
 import { handleGhostBrowserCommand, type GhostBrowserCommandParams } from 'playwriter/src/ghost-browser'
-import { agentTabGroupTitle, defaultDisplayCopy, legacyBrandName } from './brand'
+import { agentTabGroupTitle, brand, defaultDisplayCopy, legacyBrandName } from './brand'
 import { agentWorkingIndicatorId } from './wire'
 import { extensionIconPaths } from './assets'
 
@@ -959,54 +959,158 @@ async function findAgentTabGroup(windowId: number): Promise<chrome.tabGroups.Tab
 // instead of the desktop overlay; navigation wipes injected DOM, so it is
 // re-added when the page finishes loading.
 const workingAgentTabIds = new Set<number>()
+// Tabs the agent left on a sign-in page for the user.
+const waitingAgentTabIds = new Set<number>()
+// Agent tabs the user took control of; the frame stays with a way back.
+const userControlledAgentTabIds = new Set<number>()
+
+type AgentIndicatorMode = 'off' | 'working' | 'waiting' | 'user'
 // DOM id comes from wire.routePrefix (default still `__bowline-agent-working-indicator`).
 const AGENT_WORKING_INDICATOR_ID = agentWorkingIndicatorId()
 
-function renderAgentWorkingIndicator(show: boolean, elementId: string, label: string): void {
+function renderAgentWorkingIndicator(
+  mode: AgentIndicatorMode,
+  elementId: string,
+  label: string,
+  takeControlLabel: string,
+  waitingLabel: string,
+  userLabel: string,
+  returnLabel: string,
+): boolean | Promise<boolean> {
+  // Injected as the page starts loading, so draw once its content is there.
+  if (document.readyState === 'loading') {
+    return new Promise((resolve) => {
+      document.addEventListener('DOMContentLoaded', () => {
+        resolve(renderAgentWorkingIndicator(mode, elementId, label, takeControlLabel, waitingLabel, userLabel, returnLabel))
+      }, { once: true })
+    })
+  }
   document.getElementById(elementId)?.remove()
-  if (!show) {
-    return
+  if (mode === 'off') {
+    return false
+  }
+  // Waiting is only for a sign-in page: once the user is past it, the pill goes.
+  const onSignIn = !!document.querySelector('input[type="password"]')
+    || /login|signin|sign-in|sign_in|\/auth|accounts\./i.test(location.href)
+    || /sign in|log in/i.test(document.title)
+  if (mode === 'waiting' && !onSignIn) {
+    return false
   }
   const host = document.createElement('div')
   host.id = elementId
-  host.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483647;pointer-events:none;'
+  host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none;'
   const root = host.attachShadow({ mode: 'closed' })
   root.innerHTML = `
     <style>
-      .pill { display:flex; align-items:center; gap:8px; padding:7px 12px 7px 10px; border-radius:999px;
+      .frame { position:fixed; inset:0; border:2px solid rgba(77,124,255,.85); border-radius:6px;
+        box-shadow:inset 0 0 18px rgba(77,124,255,.35); animation:breathe 2.4s ease-in-out infinite; }
+      @keyframes breathe { 50% { border-color:rgba(77,124,255,.45); box-shadow:inset 0 0 10px rgba(77,124,255,.18) } }
+      .pill { position:fixed; right:16px; bottom:16px; display:flex; align-items:center; gap:8px; padding:7px 12px 7px 10px; border-radius:999px;
         background:rgba(24,24,27,.88); color:#fafafa; font:500 12px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;
         box-shadow:0 4px 16px rgba(0,0,0,.25); backdrop-filter:blur(8px); }
       .spin { width:12px; height:12px; border-radius:50%; border:2px solid rgba(255,255,255,.25);
         border-top-color:#fff; animation:spin .8s linear infinite; }
       @keyframes spin { to { transform:rotate(360deg) } }
-      @media (prefers-reduced-motion: reduce) { .spin { animation-duration:2.4s } }
+      @media (prefers-reduced-motion: reduce) { .spin { animation-duration:2.4s } .frame { animation:none } }
+      .frame.waiting { border-color:rgba(245,185,66,.9); box-shadow:inset 0 0 12px rgba(245,185,66,.3); animation:none; }
+      .dot { width:8px; height:8px; border-radius:50%; background:#f5b942; }
+      .frame.user { animation:none; }
+      .dot.user { background:#4d7cff; }
+      button { pointer-events:auto; margin-left:4px; padding:5px 10px; border:0; border-radius:999px; cursor:pointer;
+        background:#fafafa; color:#18181b; font:600 12px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif; }
+      button:hover { background:#e4e4e7; }
     </style>
-    <div class="pill" role="status" aria-live="polite"><div class="spin"></div><span></span></div>`
-  root.querySelector('span')!.textContent = label
+    <div class="frame ${mode}"></div>
+    <div class="pill" role="status" aria-live="polite">${mode === 'working' ? '<div class="spin"></div>' : `<div class="dot ${mode}"></div>`}<span></span>${mode === 'waiting' ? '' : '<button type="button"></button>'}</div>`
+  root.querySelector('span')!.textContent = mode === 'working' ? label : mode === 'user' ? userLabel : waitingLabel
+  const button = root.querySelector('button')
+  if (button) {
+    button.textContent = mode === 'user' ? returnLabel : takeControlLabel
+    button.addEventListener('click', () => {
+      button.disabled = true
+      void chrome.runtime.sendMessage({ type: mode === 'user' ? 'agent-return-control' : 'agent-take-control' })
+    })
+  }
   ;(document.body || document.documentElement).appendChild(host)
+  return true
 }
 
-async function showAgentWorkingIndicator(chromeTabId: number, show: boolean): Promise<void> {
+async function showAgentWorkingIndicator(
+  chromeTabId: number,
+  mode: AgentIndicatorMode,
+  { early = false }: { early?: boolean } = {},
+): Promise<boolean> {
   try {
-    await chrome.scripting.executeScript({
+    const [result] = await chrome.scripting.executeScript({
       target: { tabId: chromeTabId },
+      injectImmediately: early,
       func: renderAgentWorkingIndicator,
-      args: [show, AGENT_WORKING_INDICATOR_ID, copy.agentWorkingIndicator],
+      args: [
+        mode,
+        AGENT_WORKING_INDICATOR_ID,
+        copy.agentWorkingIndicator,
+        'Take control',
+        `${brand.name} is waiting for you to sign in`,
+        'You are in control',
+        'Return to agent',
+      ],
     })
+    return result?.result === true
   } catch (error) {
     // Restricted pages (chrome://, the Web Store) can't be scripted.
     logger.debug('Could not update the agent working indicator:', error)
+    return false
   }
 }
 
+// The agent stopped on this tab: keep a waiting pill while it shows a sign-in page.
+async function showAgentWaitingIndicator(chromeTabId: number, options?: { early?: boolean }): Promise<void> {
+  if (await showAgentWorkingIndicator(chromeTabId, 'waiting', options)) {
+    waitingAgentTabIds.add(chromeTabId)
+  } else {
+    waitingAgentTabIds.delete(chromeTabId)
+  }
+}
+
+// A new page loses the pill. Draw it as soon as the page's content is ready
+// (pages with ads can take seconds to finish loading), and again when it has,
+// in case the early script ran in the page being left.
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
-  if (changeInfo.status === 'complete' && workingAgentTabIds.has(tabId)) {
-    void showAgentWorkingIndicator(tabId, true)
+  if (changeInfo.status !== 'loading' && changeInfo.status !== 'complete') {
+    return
+  }
+  const options = { early: changeInfo.status === 'loading' }
+  if (userControlledAgentTabIds.has(tabId)) {
+    void showAgentWorkingIndicator(tabId, 'user', options)
+  } else if (workingAgentTabIds.has(tabId)) {
+    void showAgentWorkingIndicator(tabId, 'working', options)
+  } else if (waitingAgentTabIds.has(tabId) && !options.early) {
+    void showAgentWaitingIndicator(tabId)
   }
 })
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   workingAgentTabIds.delete(tabId)
+  waitingAgentTabIds.delete(tabId)
+  userControlledAgentTabIds.delete(tabId)
+})
+
+// Take control hands the tab to the user (the agent loses it, as when they click
+// the extension on a connected tab); Return to agent reconnects it.
+chrome.runtime.onMessage.addListener((message, sender) => {
+  const tabId = sender.tab?.id
+  if (tabId === undefined) {
+    return
+  }
+  if (message?.type === 'agent-take-control') {
+    workingAgentTabIds.delete(tabId)
+    waitingAgentTabIds.delete(tabId)
+    userControlledAgentTabIds.add(tabId)
+    void disconnectTab(tabId).finally(() => showAgentWorkingIndicator(tabId, 'user'))
+  } else if (message?.type === 'agent-return-control') {
+    userControlledAgentTabIds.delete(tabId)
+    void connectTab(tabId).finally(() => showAgentWorkingIndicator(tabId, 'off'))
+  }
 })
 
 // Opens a page for the app in the agent tab group without attaching the
@@ -1072,7 +1176,9 @@ async function setAgentTabGroup(params: {
     const tab = await chrome.tabs.get(chromeTabId)
     if (params.grouped === false) {
       workingAgentTabIds.delete(chromeTabId)
-      void showAgentWorkingIndicator(chromeTabId, false)
+      waitingAgentTabIds.delete(chromeTabId)
+      userControlledAgentTabIds.delete(chromeTabId)
+      void showAgentWorkingIndicator(chromeTabId, 'off')
       if (tab.groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE) {
         const group = await chrome.tabGroups.get(tab.groupId)
         // Leave a group the user made themselves alone.
@@ -1097,11 +1203,15 @@ async function setAgentTabGroup(params: {
     if (params.working === false) {
       workingAgentGroupIds.delete(groupId)
       workingAgentTabIds.delete(chromeTabId)
-      void showAgentWorkingIndicator(chromeTabId, false)
+      if (!userControlledAgentTabIds.has(chromeTabId)) {
+        void showAgentWaitingIndicator(chromeTabId)
+      }
     } else {
       workingAgentGroupIds.add(groupId)
       workingAgentTabIds.add(chromeTabId)
-      void showAgentWorkingIndicator(chromeTabId, true)
+      waitingAgentTabIds.delete(chromeTabId)
+      userControlledAgentTabIds.delete(chromeTabId)
+      void showAgentWorkingIndicator(chromeTabId, 'working')
     }
     return { success: true }
   } catch (error: any) {
