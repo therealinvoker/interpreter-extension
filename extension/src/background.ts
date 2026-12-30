@@ -440,6 +440,14 @@ class ConnectionManager {
         return
       }
 
+      if (message.method === 'setAgentTabControl') {
+        sendMessage({
+          id: message.id,
+          result: await setAgentTabControl(message.params ?? {}),
+        })
+        return
+      }
+
       if (message.method === 'openBrowserPage') {
         sendMessage({
           id: message.id,
@@ -1040,6 +1048,8 @@ async function showAgentWorkingIndicator(
   mode: AgentIndicatorMode,
   { early = false }: { early?: boolean } = {},
 ): Promise<boolean> {
+  // The desktop app draws the frame, pill and cursor over the window.
+  mode = 'off'
   try {
     const [result] = await chrome.scripting.executeScript({
       target: { tabId: chromeTabId },
@@ -1103,15 +1113,33 @@ chrome.runtime.onMessage.addListener((message, sender) => {
     return
   }
   if (message?.type === 'agent-take-control') {
-    workingAgentTabIds.delete(tabId)
-    waitingAgentTabIds.delete(tabId)
-    userControlledAgentTabIds.add(tabId)
-    void disconnectTab(tabId).finally(() => showAgentWorkingIndicator(tabId, 'user'))
+    void setAgentTabControl({ chromeTabId: tabId, user: true })
   } else if (message?.type === 'agent-return-control') {
-    userControlledAgentTabIds.delete(tabId)
-    void connectTab(tabId).finally(() => showAgentWorkingIndicator(tabId, 'off'))
+    void setAgentTabControl({ chromeTabId: tabId, user: false })
   }
 })
+
+async function setAgentTabControl(params: { chromeTabId?: number; user?: boolean }): Promise<{ success: true } | { success: false; error: string }> {
+  const tabId = Number.isInteger(params.chromeTabId) ? params.chromeTabId! : 0
+  if (tabId < 1) {
+    return { success: false, error: 'chromeTabId is required' }
+  }
+  try {
+    if (params.user) {
+      workingAgentTabIds.delete(tabId)
+      waitingAgentTabIds.delete(tabId)
+      userControlledAgentTabIds.add(tabId)
+      await disconnectTab(tabId).finally(() => showAgentWorkingIndicator(tabId, 'user'))
+    } else {
+      userControlledAgentTabIds.delete(tabId)
+      // Reattaching can outlast the relay's request timeout; the agent waits on it anyway.
+      void connectTab(tabId).catch(() => {}).finally(() => showAgentWorkingIndicator(tabId, 'off'))
+    }
+    return { success: true }
+  } catch (error: any) {
+    return { success: false, error: error?.message || String(error) }
+  }
+}
 
 // Opens a page for the app in the agent tab group without attaching the
 // debugger, which Chrome refuses on its own chrome:// pages.
@@ -3007,6 +3035,12 @@ async function handleCommand(msg: ExtensionCommandMessage): Promise<any> {
       const { targetInfo } = await attachTab(tab.id, { shareSource: 'agent-created' })
       await setAgentTabGroup({ chromeTabId: tab.id, working: false })
       return { targetId: targetInfo.targetId } satisfies Protocol.Target.CreateTargetResponse
+    }
+
+    // Chrome's own bringToFront raises the whole app over whatever the user is in.
+    case 'Page.bringToFront': {
+      if (targetTabId) await chrome.tabs.update(targetTabId, { active: true })
+      return {}
     }
 
     case 'Target.closeTarget': {

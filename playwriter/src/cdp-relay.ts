@@ -1551,6 +1551,29 @@ export async function startPlayWriterCDPRelayServer({
     }
   })
 
+  app.post('/extension/agent-tab-control', async (c) => {
+    try {
+      const { extensionId, chromeTabId, user } = (await c.req.json()) as { extensionId?: string; chromeTabId?: number; user?: boolean }
+      if (typeof chromeTabId !== 'number' || !Number.isInteger(chromeTabId) || chromeTabId < 1) {
+        return c.json({ success: false, error: 'chromeTabId is required' }, 400)
+      }
+      const extension = getExtensionConnection(extensionId)
+      if (!extension) {
+        return c.json({ success: false, error: 'Extension not connected' }, 400)
+      }
+      const result = await sendToExtension({
+        extensionId: extension.id,
+        method: 'setAgentTabControl',
+        params: { chromeTabId, user: user === true },
+        timeout: 5_000,
+      }) as { success?: boolean; error?: string }
+      return c.json({ success: result.success === true, error: result.error })
+    } catch (error: any) {
+      logger?.error('Agent tab control endpoint error:', error)
+      return c.json({ success: false, error: error.message || String(error) }, 500)
+    }
+  })
+
   app.post('/extension/claim-tab', async (c) => {
     try {
       const body = (await c.req.json()) as {
