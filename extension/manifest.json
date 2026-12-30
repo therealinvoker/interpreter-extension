@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Bolt Browser Connector",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Lets the Bolt desktop app work in Chrome tabs you choose: Bolt agents read and act on pages you connect, in a labelled tab group.",
   "permissions": [
     "debugger",
